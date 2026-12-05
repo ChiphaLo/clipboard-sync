@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Multi-device clipboard sync service",
+  "license": "GPL-3.0-only",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

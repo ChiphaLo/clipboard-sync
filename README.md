@@ -52,4 +52,4 @@ npm test
 
 ## 许可
 
-[MIT](LICENSE)
+[GPL-3.0](LICENSE)
