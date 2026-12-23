@@ -316,7 +316,8 @@ export function createApp({
       if (getItemCount(clips) >= effectiveLimits.maxItems) {
         return res.status(413).json({ error: '项目数量已达上限' });
       }
-      if (getFileStorageUsed(clips) + bytes > effectiveLimits.maxFileStorageBytes) {
+      const storageUsed = getFileStorageUsed(clips);
+      if (storageUsed + bytes > effectiveLimits.maxFileStorageBytes) {
         return res.status(413).json({ error: '用户存储空间已满' });
       }
       const session = uploads.initSession({
@@ -325,7 +326,8 @@ export function createApp({
         size: bytes,
         mime,
         fingerprint,
-        isPermanent: toBool(isPermanent)
+        isPermanent: toBool(isPermanent),
+        maxReservedBytes: effectiveLimits.maxFileStorageBytes - storageUsed
       });
       res.json({
         uploadId: session.id,
