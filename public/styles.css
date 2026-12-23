@@ -1,26 +1,26 @@
 /*
- * Clip — warm, flat, low-noise interface.
+ * Clip — flat, neutral, low-noise interface on a light ivory ground.
  * Colour tokens are defined in OKLCH; the hex values are the same colours
  * converted to sRGB for browsers without oklch() support. Text pairs are
  * checked against WCAG 2.x AA (4.5:1 for body text).
  */
 :root {
   color-scheme: light;
-  --bg: #f7f4ed;            /* oklch(96.8% 0.010 85) */
-  --surface: #fdfaf6;       /* oklch(98.7% 0.006 85) */
-  --sunken: #f0eae1;        /* oklch(94.0% 0.014 82) */
-  --line: #e3dbcf;          /* oklch(89.5% 0.018 80) */
-  --line-strong: #cdc3b3;   /* oklch(82.0% 0.024 78) */
-  --ink: #2b251f;           /* oklch(27.0% 0.014 65)  13.8:1 on bg */
-  --ink-2: #5d534a;         /* oklch(45.0% 0.020 65)   6.8:1 on bg */
-  --ink-3: #6e645a;         /* oklch(51.0% 0.020 68)   4.8:1 on sunken */
-  --accent: #7d4e24;        /* oklch(47.0% 0.085 60)   6.4:1 on bg */
-  --accent-strong: #673b15; /* oklch(40.0% 0.080 58) */
-  --accent-soft: #f4e6d2;   /* oklch(93.0% 0.030 75) */
-  --ok: #44693c;            /* oklch(48.0% 0.080 140)  6.1:1 on surface */
-  --danger: #a43d2b;        /* oklch(50.0% 0.140 32)   6.2:1 on surface */
-  --warn: #8a5f18;          /* oklch(52.0% 0.100 75)   5.4:1 on surface */
-  --focus: #7d4e24;
+  --bg: #f7f6f2;            /* oklch(97.2% 0.005 85) */
+  --surface: #fdfcf9;       /* oklch(99.0% 0.003 85) */
+  --sunken: #efece8;        /* oklch(94.5% 0.006 85) */
+  --line: #e0ddd9;          /* oklch(90.0% 0.007 80) */
+  --line-strong: #cac7c1;   /* oklch(83.0% 0.009 80) */
+  --ink: #24211e;           /* oklch(25.0% 0.008 70)  14.8:1 on bg */
+  --ink-2: #56524d;         /* oklch(44.0% 0.010 70)   7.2:1 on bg */
+  --ink-3: #6a6560;         /* oklch(51.0% 0.010 70)   4.9:1 on sunken */
+  --accent: #312d28;        /* oklch(30.0% 0.010 70)  graphite, 12.6:1 on bg */
+  --accent-strong: #1e1a16; /* oklch(22.0% 0.010 70) */
+  --accent-soft: #e6e4e0;   /* oklch(92.0% 0.006 85) */
+  --ok: #446845;            /* oklch(48.0% 0.070 145)  6.2:1 on surface */
+  --danger: #9c4438;        /* oklch(50.0% 0.120 30)   6.2:1 on surface */
+  --warn: #846230;          /* oklch(52.0% 0.080 75)   5.4:1 on surface */
+  --focus: #312d28;
 
   --radius: 4px;
   --radius-lg: 6px;
@@ -32,21 +32,21 @@
 
 @supports (color: oklch(0% 0 0)) {
   :root {
-    --bg: oklch(96.8% 0.010 85);
-    --surface: oklch(98.7% 0.006 85);
-    --sunken: oklch(94% 0.014 82);
-    --line: oklch(89.5% 0.018 80);
-    --line-strong: oklch(82% 0.024 78);
-    --ink: oklch(27% 0.014 65);
-    --ink-2: oklch(45% 0.020 65);
-    --ink-3: oklch(51% 0.020 68);
-    --accent: oklch(47% 0.085 60);
-    --accent-strong: oklch(40% 0.080 58);
-    --accent-soft: oklch(93% 0.030 75);
-    --ok: oklch(48% 0.080 140);
-    --danger: oklch(50% 0.140 32);
-    --warn: oklch(52% 0.100 75);
-    --focus: oklch(47% 0.085 60);
+    --bg: oklch(97.2% 0.005 85);
+    --surface: oklch(99% 0.003 85);
+    --sunken: oklch(94.5% 0.006 85);
+    --line: oklch(90% 0.007 80);
+    --line-strong: oklch(83% 0.009 80);
+    --ink: oklch(25% 0.008 70);
+    --ink-2: oklch(44% 0.010 70);
+    --ink-3: oklch(51% 0.010 70);
+    --accent: oklch(30% 0.010 70);
+    --accent-strong: oklch(22% 0.010 70);
+    --accent-soft: oklch(92% 0.006 85);
+    --ok: oklch(48% 0.070 145);
+    --danger: oklch(50% 0.120 30);
+    --warn: oklch(52% 0.080 75);
+    --focus: oklch(30% 0.010 70);
   }
 }
 
@@ -337,7 +337,7 @@ body.drag-over::after {
   display: grid;
   place-items: center;
   color: var(--accent-strong);
-  background: rgba(247, 244, 237, .9);
+  background: rgba(247, 246, 242, .9);
   background: color-mix(in srgb, var(--bg) 90%, transparent);
   border: 2px dashed var(--accent);
   border-radius: var(--radius-lg);
