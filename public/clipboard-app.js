@@ -42,11 +42,13 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function uploadDisplayName(name) {
+// Mirrors sanitizeUploadName() in lib/chunked-uploads.js so a stored name can
+// be matched against the local file name after an interrupted completion.
+export function uploadDisplayName(name) {
   const cleaned = String(name ?? '')
-    .replace(/[\\u0000-\\u001f\\u007f]/g, '')
-    .replace(/[\\\\/]+/g, '_')
-    .replace(/^\\.+/, '')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[\\/]+/g, '_')
+    .replace(/^\.+/, '')
     .trim();
   return (cleaned || '未命名文件').slice(0, 180);
 }
@@ -123,6 +125,9 @@ export async function apiRequest(url, {
   return payload;
 }
 
+// Loads thumbnails lazily and keeps them across list re-renders, so a new item
+// arriving on the 5-second refresh does not re-fetch (and re-run ffmpeg for)
+// every preview already on screen.
 export function createPreviewManager({
   document,
   tokenProvider,
@@ -134,6 +139,8 @@ export function createPreviewManager({
   maxConcurrent = 3
 }) {
   const objectUrls = new Map();
+  const failed = new Set();
+  const pending = new Set();
   const queue = [];
   const activeControllers = new Set();
   const idleResolvers = [];
@@ -146,11 +153,24 @@ export function createPreviewManager({
     while (idleResolvers.length) idleResolvers.shift()();
   }
 
-  async function load(element, queuedGeneration) {
+  function applyTo(element) {
+    const id = element.dataset.previewId;
+    const url = objectUrls.get(id);
+    if (url) { if (element.src !== url) element.src = url; }
+    else if (failed.has(id)) element.alt = '预览不可用';
+  }
+
+  function applyAll(id) {
+    for (const element of document.querySelectorAll('[data-preview-id]')) {
+      if (element.dataset.previewId === id) applyTo(element);
+    }
+  }
+
+  async function load(id, queuedGeneration) {
     const controller = new AbortController();
     activeControllers.add(controller);
     try {
-      const response = await fetchImpl(`/api/file/${encodeURIComponent(element.dataset.previewId)}/preview`, {
+      const response = await fetchImpl(`/api/file/${encodeURIComponent(id)}/preview`, {
         headers: { Authorization: `Bearer ${tokenProvider()}` },
         signal: controller.signal
       });
@@ -160,26 +180,30 @@ export function createPreviewManager({
       }
       if (!response.ok) throw new Error(`preview HTTP ${response.status}`);
       const url = createObjectURL(await response.blob());
-      if (queuedGeneration !== generation || !element.isConnected) {
+      if (queuedGeneration !== generation) {
         revokeObjectURL(url);
         return;
       }
-      const oldUrl = objectUrls.get(element.dataset.previewId);
+      const oldUrl = objectUrls.get(id);
       if (oldUrl && oldUrl !== url) revokeObjectURL(oldUrl);
-      objectUrls.set(element.dataset.previewId, url);
-      element.src = url;
+      objectUrls.set(id, url);
+      applyAll(id);
     } catch (error) {
-      if (error.name !== 'AbortError' && element.isConnected) element.alt = '预览不可用';
+      if (error.name !== 'AbortError' && queuedGeneration === generation) {
+        failed.add(id);
+        applyAll(id);
+      }
     } finally {
       activeControllers.delete(controller);
+      if (queuedGeneration === generation) pending.delete(id);
     }
   }
 
   function drain() {
     while (active < maxConcurrent && queue.length) {
-      const { element, queuedGeneration } = queue.shift();
+      const { id, queuedGeneration } = queue.shift();
       active += 1;
-      load(element, queuedGeneration).finally(() => {
+      load(id, queuedGeneration).finally(() => {
         active -= 1;
         drain();
         settleIdle();
@@ -189,8 +213,12 @@ export function createPreviewManager({
   }
 
   function enqueue(element) {
-    if (!element?.dataset.previewId) return;
-    queue.push({ element, queuedGeneration: generation });
+    const id = element?.dataset.previewId;
+    if (!id) return;
+    if (objectUrls.has(id) || failed.has(id)) { applyTo(element); return; }
+    if (pending.has(id)) return;
+    pending.add(id);
+    queue.push({ id, queuedGeneration: generation });
     drain();
   }
 
@@ -211,9 +239,22 @@ export function createPreviewManager({
     observeAll(elements) {
       observer ??= createObserver();
       for (const element of elements) {
-        if (observer) observer.observe(element);
+        if (objectUrls.has(element.dataset.previewId) || failed.has(element.dataset.previewId)) applyTo(element);
+        else if (observer) observer.observe(element);
         else enqueue(element);
       }
+    },
+    // Called before a re-render: forget elements that are about to be
+    // replaced and release thumbnails of items that no longer exist.
+    retain(ids) {
+      observer?.disconnect();
+      observer = null;
+      for (const [id, url] of objectUrls) {
+        if (ids.has(id)) continue;
+        revokeObjectURL(url);
+        objectUrls.delete(id);
+      }
+      for (const id of failed) if (!ids.has(id)) failed.delete(id);
     },
     idle() {
       if (!active && !queue.length) return Promise.resolve();
@@ -224,6 +265,8 @@ export function createPreviewManager({
       observer?.disconnect();
       observer = null;
       queue.length = 0;
+      pending.clear();
+      failed.clear();
       for (const controller of activeControllers) controller.abort();
       for (const url of objectUrls.values()) revokeObjectURL(url);
       objectUrls.clear();
@@ -372,7 +415,6 @@ export function createClipboardApp({
     const fingerprint = JSON.stringify(data);
     if (fingerprint === state.clipsFingerprint) return false;
     state.clipsFingerprint = fingerprint;
-    previewManager.reset();
     state.textById = new Map(
       [...data.texts, ...data.permanent]
         .filter(item => item.type === 'text')
@@ -380,6 +422,7 @@ export function createClipboardApp({
     );
     const temporary = [...data.texts, ...data.files].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
     const permanent = [...data.permanent].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    previewManager.retain(new Set([...temporary, ...permanent].map(item => String(item.id))));
     element('tempList').innerHTML = temporary.length
       ? temporary.map(item => renderItemHtml(item, { sessionMode: state.sessionMode })).join('')
       : '<div class="empty">还没有临时项目</div>';
