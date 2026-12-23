@@ -66,38 +66,74 @@ function formatDuration(seconds) {
   return minutes + ' 分 ' + rest + ' 秒';
 }
 
+function fileExtension(name) {
+  const match = /\.([0-9a-z]{1,4})$/i.exec(String(name || ''));
+  return match ? match[1] : '';
+}
+
 export function renderItemHtml(item, { permanent = false, sessionMode = 'temp' } = {}) {
   const id = escapeHtml(item.id);
   const trusted = sessionMode === 'trusted';
-  const kind = item.type === 'file' ? detectedKind(item) : null;
-  const preview = ['image', 'video'].includes(kind)
-    ? `<img class="file-preview" data-preview-id="${id}" alt="${escapeHtml(item.originalName || '媒体预览')}" loading="lazy">`
-    : '';
-  const content = item.type === 'text'
-    ? `<div class="text-preview-text">${escapeHtml(item.content)}</div>`
-    : `${preview}<div class="file-name"><span class="file-name-text" title="${escapeHtml(item.originalName)}">${escapeHtml(item.originalName)}</span><span class="file-size">(${formatSize(item.size)})</span></div>`;
-  const copy = item.type === 'text'
-    ? `<button class="item-btn btn-copy" data-action="copy" data-id="${id}">复制</button>`
-    : '';
-  const copyImage = item.type === 'file' && kind === 'image'
-    ? `<button class="item-btn btn-copy" data-action="copy-image" data-id="${id}">复制图片</button>`
-    : '';
-  const download = item.type === 'file'
-    ? `<button class="item-btn btn-download" data-action="download" data-id="${id}" data-name="${escapeHtml(item.originalName)}">下载</button>`
-    : '';
-  const makePermanent = !permanent && trusted
-    ? `<button class="item-btn btn-permanent" data-action="permanent" data-id="${id}">永久</button>`
-    : '';
-  const remove = !permanent || trusted
-    ? `<button class="item-btn btn-delete" data-action="delete" data-id="${id}">删除</button>`
-    : '';
+  const isFile = item.type === 'file';
+  const kind = isFile ? detectedKind(item) : null;
+  const name = escapeHtml(item.originalName);
+  let lead;
+  if (['image', 'video'].includes(kind)) {
+    lead = `<img class="file-preview" data-preview-id="${id}" alt="${escapeHtml(item.originalName || '媒体预览')}" decoding="async">`;
+  } else {
+    const label = isFile ? (fileExtension(item.originalName) || '文件') : '文本';
+    lead = `<span class="kind-icon" aria-hidden="true">${escapeHtml(label)}</span>`;
+  }
+  const body = isFile
+    ? `<div class="file-name"><span class="file-name-text" title="${name}">${name}</span><span class="file-size">${formatSize(item.size)}</span></div>`
+    : `<div class="text-preview-text">${escapeHtml(item.content)}</div>`;
+  const actions = [];
+  if (!isFile) actions.push(['copy', 'btn-copy', '复制']);
+  if (kind === 'image') actions.push(['copy-image', 'btn-copy', '复制图片']);
+  if (isFile) actions.push(['download', 'btn-download', '下载']);
+  if (!permanent && trusted) actions.push(['permanent', 'btn-permanent', '转为长期']);
+  if (!permanent || trusted) actions.push(['delete', 'btn-delete', '删除']);
+  const actionHtml = actions
+    .map(([action, className, label]) => `<button type="button" class="item-btn ${className}" data-action="${action}" data-id="${id}"${action === 'download' ? ` data-name="${name}"` : ''}>${label}</button>`)
+    .join('');
 
-  return `<article class="item${permanent ? ' permanent' : ''}">
-    <div class="item-top">
-      <div class="item-content${item.type === 'text' ? ' text-preview' : ''}">${content}</div>
-      <time class="item-time">${formatTimestamp(item.timestamp)}</time>
+  return `<article class="item${permanent ? ' permanent' : ''}" data-item-id="${id}">
+    <div class="item-lead">${lead}</div>
+    <div class="item-body${isFile ? '' : ' text-preview'}">${body}</div>
+    <time class="item-time" datetime="${escapeHtml(item.timestamp)}">${formatTimestamp(item.timestamp)}</time>
+    <div class="item-actions">${actionHtml}</div>
+  </article>`;
+}
+
+function describeDevice(userAgent) {
+  const ua = String(userAgent || '');
+  const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS'
+    : /Android/.test(ua) ? 'Android'
+      : /Mac OS X|Macintosh/.test(ua) ? 'macOS'
+        : /Windows/.test(ua) ? 'Windows'
+          : /Linux/.test(ua) ? 'Linux' : '';
+  const browser = /Edg\//.test(ua) ? 'Edge'
+    : /Firefox\//.test(ua) ? 'Firefox'
+      : /Chrome\//.test(ua) ? 'Chrome'
+        : /Safari\//.test(ua) ? 'Safari' : '';
+  return [browser, os].filter(Boolean).join(' · ') || ua || '未知设备';
+}
+
+export function renderSessionHtml(session) {
+  const id = escapeHtml(session.id);
+  const mode = session.mode === 'trusted' ? '信任设备' : '临时登录';
+  const current = session.current ? '<span class="tag tag-accent">当前设备</span>' : '';
+  const action = session.current
+    ? ''
+    : `<button type="button" class="item-btn btn-delete" data-action="revoke-session" data-id="${id}">移除</button>`;
+  return `<article class="item" data-session-id="${id}">
+    <div class="item-lead"><span class="kind-icon" aria-hidden="true">${session.mode === 'trusted' ? '信任' : '临时'}</span></div>
+    <div class="item-body">
+      <div class="file-name"><span class="file-name-text" title="${escapeHtml(session.deviceName)}">${escapeHtml(describeDevice(session.deviceName))}</span> ${current}</div>
+      <div class="item-meta">${mode} · 到期 ${formatTimestamp(session.expiresAt)}</div>
     </div>
-    <div class="item-actions">${copy}${copyImage}${download}${makePermanent}${remove}</div>
+    <time class="item-time" datetime="${escapeHtml(session.lastSeenAt)}" title="最近活动">${formatTimestamp(session.lastSeenAt)}</time>
+    <div class="item-actions">${action}</div>
   </article>`;
 }
 
@@ -302,7 +338,8 @@ export function createClipboardApp({
   initialSessionMode = null,
   sessionStorage = window?.sessionStorage,
   localStorage = window?.localStorage,
-  confirmImpl = window?.confirm?.bind(window) || (() => true)
+  confirmImpl = window?.confirm?.bind(window) || (() => true),
+  refreshIntervalMs = 5000
 }) {
   const state = {
     token: initialToken,
@@ -312,7 +349,8 @@ export function createClipboardApp({
     refreshTimer: null,
     textById: new Map(),
     clipsFingerprint: null,
-    uploadControl: null
+    uploadControl: null,
+    activeTab: 'temp'
   };
   const app = {};
   const previewManager = createPreviewManager({
@@ -321,6 +359,12 @@ export function createClipboardApp({
     fetchImpl,
     onUnauthorized: () => app.handleAuthFailure('登录已失效，请重新登录')
   });
+
+  const TAB_COPY = {
+    temp: { title: '临时项目', hint: '保存 7 天后自动清理' },
+    permanent: { title: '长期项目', hint: '不会过期，仅信任设备可删除' },
+    devices: { title: '登录设备', hint: '移除后该设备需要重新登录' }
+  };
 
   function element(id) {
     return document.getElementById(id);
@@ -331,17 +375,33 @@ export function createClipboardApp({
     if (target) target.textContent = message;
   }
 
-  function flashButton(button, ok) {
+  function flashButton(button, ok, labels = ['已完成', '失败']) {
     if (!button) return;
     const original = button.dataset.originalText || button.textContent;
     button.dataset.originalText = original;
-    button.textContent = ok ? '成功' : '失败';
+    button.textContent = ok ? labels[0] : labels[1];
     button.classList.toggle('action-ok', ok);
     button.classList.toggle('action-error', !ok);
     window.setTimeout(() => {
       button.textContent = original;
       button.classList.remove('action-ok', 'action-error');
     }, 1200);
+  }
+
+  function setSyncStatus(stateName, message) {
+    const target = element('syncStatus');
+    if (!target) return;
+    target.dataset.state = stateName;
+    target.textContent = message;
+  }
+
+  function isTrusted() {
+    return state.sessionMode === 'trusted';
+  }
+
+  function saveTargetIsPermanent() {
+    if (!isTrusted()) return false;
+    return document.querySelector('input[name="saveTarget"]:checked')?.value === 'permanent';
   }
 
   function clearStoredAuth() {
@@ -360,6 +420,45 @@ export function createClipboardApp({
     }
   }
 
+  function stopPolling() {
+    if (state.refreshTimer) window.clearInterval(state.refreshTimer);
+    state.refreshTimer = null;
+  }
+
+  function startPolling() {
+    stopPolling();
+    if (!state.token) return;
+    state.refreshTimer = window.setInterval(app.loadClips, refreshIntervalMs);
+  }
+
+  // Polling a hidden tab only burns battery and server time; refresh once
+  // as soon as the page becomes visible again instead.
+  function onVisibilityChange() {
+    if (!state.token) return;
+    if (document.hidden) {
+      stopPolling();
+      setSyncStatus('idle', '已暂停同步');
+    } else {
+      app.loadClips();
+      if (state.activeTab === 'devices') app.loadDevices();
+      startPolling();
+    }
+  }
+
+  function applySessionUi() {
+    const trusted = isTrusted();
+    const badge = element('sessionBadge');
+    if (badge) {
+      badge.textContent = trusted ? '信任设备' : state.sessionMode ? '临时登录' : '';
+      badge.title = trusted ? '30 天内有效' : '2 小时内有效，关闭标签页后退出';
+    }
+    const devicesTab = element('tabDevices');
+    if (devicesTab) devicesTab.hidden = !trusted;
+    const saveTarget = element('saveTarget');
+    if (saveTarget) saveTarget.hidden = !trusted;
+    if (!trusted && state.activeTab === 'devices') selectTab('temp');
+  }
+
   app.handleAuthFailure = message => {
     clearStoredAuth();
     state.token = null;
@@ -370,9 +469,17 @@ export function createClipboardApp({
     state.sessionMode = null;
     state.clipsFingerprint = null;
     state.textById.clear();
-    if (state.refreshTimer) window.clearInterval(state.refreshTimer);
-    state.refreshTimer = null;
+    stopPolling();
     previewManager.reset();
+    for (const id of ['tempList', 'permanentList', 'devicesList']) {
+      const list = element(id);
+      if (list) list.textContent = '';
+    }
+    showUploadPanel(false);
+    showError('uploadError');
+    selectTab('temp');
+    applySessionUi();
+    setSyncStatus('idle', '');
     element('appView')?.classList.remove('active');
     element('loginForm')?.classList.add('active');
     showError('loginError', message);
@@ -383,9 +490,11 @@ export function createClipboardApp({
     const password = element('loginPassword').value;
     const mode = document.querySelector('input[name="loginMode"]:checked')?.value || 'temp';
     if (!username || !password) {
-      showError('loginError', '用户名或密码不能为空');
+      showError('loginError', '请输入用户名和密码');
       return false;
     }
+    const button = element('loginBtn');
+    if (button) button.disabled = true;
     try {
       const data = await apiRequest('/api/login', {
         fetchImpl,
@@ -400,19 +509,26 @@ export function createClipboardApp({
       storage?.setItem('token', data.token);
       storage?.setItem('sessionMode', data.mode);
       showError('loginError');
+      element('loginPassword').value = '';
       app.loadApp();
       return true;
     } catch (error) {
       showError('loginError', error.message || '登录失败');
       return false;
+    } finally {
+      if (button) button.disabled = false;
     }
   };
+
+  function sortNewestFirst(items) {
+    return [...items].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  }
 
   app.renderClips = data => {
     if (![data.texts, data.files, data.permanent].every(Array.isArray)) {
       throw new Error('服务器返回的数据格式无效');
     }
-    const fingerprint = JSON.stringify(data);
+    const fingerprint = JSON.stringify(data) + '|' + state.sessionMode;
     if (fingerprint === state.clipsFingerprint) return false;
     state.clipsFingerprint = fingerprint;
     state.textById = new Map(
@@ -420,15 +536,19 @@ export function createClipboardApp({
         .filter(item => item.type === 'text')
         .map(item => [String(item.id), item.content])
     );
-    const temporary = [...data.texts, ...data.files].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-    const permanent = [...data.permanent].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    const temporary = sortNewestFirst([...data.texts, ...data.files]);
+    const permanent = sortNewestFirst(data.permanent);
     previewManager.retain(new Set([...temporary, ...permanent].map(item => String(item.id))));
     element('tempList').innerHTML = temporary.length
       ? temporary.map(item => renderItemHtml(item, { sessionMode: state.sessionMode })).join('')
-      : '<div class="empty">还没有临时项目</div>';
+      : '<div class="empty">还没有临时项目。粘贴文字或拖入文件即可添加。</div>';
     element('permanentList').innerHTML = permanent.length
       ? permanent.map(item => renderItemHtml(item, { permanent: true, sessionMode: state.sessionMode })).join('')
-      : '<div class="empty">还没有永久项目</div>';
+      : `<div class="empty">${isTrusted() ? '还没有长期项目。在临时项目上点「转为长期」，或保存时选择「长期」。' : '还没有长期项目。'}</div>`;
+    const tempCount = element('tempCount');
+    if (tempCount) tempCount.textContent = String(temporary.length);
+    const permanentCount = element('permanentCount');
+    if (permanentCount) permanentCount.textContent = String(permanent.length);
     previewManager.observeAll(document.querySelectorAll('[data-preview-id]'));
     return true;
   };
@@ -437,10 +557,29 @@ export function createClipboardApp({
     if (!state.token) return false;
     try {
       app.renderClips(await request('/api/clips'));
-      showError('uploadError');
+      const now = new Date();
+      const pad = number => String(number).padStart(2, '0');
+      setSyncStatus('ok', `已同步 ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`);
       return true;
     } catch (error) {
-      if (error.status !== 401) showError('uploadError', error.message || '加载失败');
+      if (error.status !== 401) setSyncStatus('error', '同步失败，稍后自动重试');
+      return false;
+    }
+  };
+
+  app.loadDevices = async () => {
+    if (!state.token || !isTrusted()) return false;
+    const list = element('devicesList');
+    try {
+      const sessions = await request('/api/sessions');
+      if (list) {
+        list.innerHTML = sessions.length
+          ? sessions.map(renderSessionHtml).join('')
+          : '<div class="empty">没有其他登录设备。</div>';
+      }
+      return true;
+    } catch (error) {
+      if (error.status !== 401) showError('uploadError', error.message || '无法读取登录设备');
       return false;
     }
   };
@@ -451,23 +590,30 @@ export function createClipboardApp({
     const fromPaste = typeof pastedContent === 'string';
     const content = fromPaste ? pastedContent : input.value;
     if (!content.trim()) {
-      if (!fromPaste) flashButton(button, false);
+      if (!fromPaste) {
+        flashButton(button, false, ['', '内容为空']);
+        input.focus();
+      }
       return false;
     }
+    if (button) button.disabled = true;
     try {
       await request('/api/text', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content, isPermanent: false })
+        body: JSON.stringify({ content, isPermanent: saveTargetIsPermanent() })
       });
       if (!fromPaste) input.value = '';
+      showError('uploadError');
       await app.loadClips();
-      flashButton(button, true);
+      flashButton(button, true, ['已保存', '失败']);
       return true;
     } catch (error) {
       if (error.status !== 401) showError('uploadError', error.message || '保存失败');
-      flashButton(button, false);
+      flashButton(button, false, ['', '保存失败']);
       return false;
+    } finally {
+      if (button) button.disabled = false;
     }
   };
 
@@ -479,6 +625,15 @@ export function createClipboardApp({
   function setUploadPanelText(message) {
     const target = element('uploadPanelText');
     if (target) target.textContent = message;
+  }
+
+  function setUploadBusy(busy) {
+    const zone = element('dropZone');
+    if (zone) zone.setAttribute('aria-disabled', String(busy));
+    const cancel = element('uploadCancelBtn');
+    if (cancel) cancel.hidden = !busy;
+    const close = element('uploadPanelClose');
+    if (close) close.hidden = busy;
   }
 
   function createUploadRow(file) {
@@ -640,6 +795,7 @@ export function createClipboardApp({
     };
     const session = await uploadJson('/api/upload/init', { method: 'POST', body: initPayload });
     let uploadId = session.uploadId;
+    control.uploadId = uploadId;
     let received = Math.max(0, Number(session.received) || 0);
     row?.report?.(received);
     if (received > 0) row?.resumed?.(received);
@@ -703,6 +859,7 @@ export function createClipboardApp({
           restarted = true;
           const restartedSession = await uploadJson('/api/upload/init', { method: 'POST', body: initPayload });
           uploadId = restartedSession.uploadId;
+          control.uploadId = uploadId;
           received = Math.max(0, Number(restartedSession.received) || 0);
           attempts = 0;
           continue;
@@ -725,10 +882,10 @@ export function createClipboardApp({
     return completeUpload();
   }
 
-  async function uploadFilesFallback(items, isPermanent, button) {
+  async function uploadFilesFallback(items, isPermanent) {
     let succeeded = true;
     for (let index = 0; index < items.length; index += 1) {
-      button.textContent = '上传中 ' + (index + 1) + '/' + items.length;
+      setUploadPanelText('正在上传 ' + (index + 1) + '/' + items.length);
       const form = new FormData();
       form.append('file', items[index]);
       form.append('isPermanent', String(Boolean(isPermanent)));
@@ -743,26 +900,43 @@ export function createClipboardApp({
     return succeeded;
   }
 
+  // Frees the server's staging copy after a cancel. The server answers 409
+  // while it is still closing the aborted chunk request, so retry briefly.
+  async function discardStagedUpload(uploadId) {
+    for (let attempt = 0; attempt < 4 && uploadId && state.token; attempt += 1) {
+      try {
+        await uploadJson('/api/upload/' + encodeURIComponent(uploadId), { method: 'DELETE' });
+        return;
+      } catch (error) {
+        if (error.status !== 409) return;
+        await sleep(300 * (attempt + 1));
+      }
+    }
+  }
+
   app.cancelUpload = () => {
     const control = state.uploadControl;
     if (!control || control.cancelled) return;
     control.cancelled = true;
-    setUploadPanelText('正在取消上传…');
+    setUploadPanelText('正在取消…');
     if (control.abort) {
       try { control.abort(); } catch {}
     }
   };
 
-  app.uploadFiles = async (files, isPermanent = false) => {
+  app.uploadFiles = async (files, isPermanent = saveTargetIsPermanent()) => {
     const items = Array.from(files || []).filter(Boolean);
-    if (!items.length) return false;
-    const button = element('uploadBtn');
-    button.disabled = true;
+    if (!items.length || !state.token) return false;
+    if (state.uploadControl) {
+      showError('uploadError', '已有文件正在上传，请等待完成或取消后再试');
+      return false;
+    }
     showError('uploadError');
     const supportsProgress = typeof window?.XMLHttpRequest === 'function';
     const control = {
       cancelled: false,
       abort: null,
+      uploadId: null,
       attach(xhr) { control.abort = () => { try { xhr.abort(); } catch {} }; },
       detach() { control.abort = null; }
     };
@@ -771,63 +945,62 @@ export function createClipboardApp({
     let finishedBytes = 0;
     let completed = 0;
     let succeeded = true;
-    let lastButtonUpdate = 0;
-    const updateButton = loaded => {
+    let lastPanelUpdate = 0;
+    const prefix = () => (items.length > 1 ? '正在上传 ' + (completed + 1) + '/' + items.length : '正在上传');
+    const updatePanel = loaded => {
       const overall = totalBytes > 0 ? Math.min(100, Math.round(((finishedBytes + loaded) / totalBytes) * 100)) : 100;
-      button.textContent = (items.length > 1 ? '上传中 ' + (completed + 1) + '/' + items.length : '上传中') + ' · ' + overall + '%';
+      setUploadPanelText(prefix() + ' · ' + overall + '% · 共 ' + formatSize(totalBytes));
     };
-    const updateButtonThrottled = loaded => {
+    const updatePanelThrottled = loaded => {
       const now = Date.now();
-      if (now - lastButtonUpdate < 300) return;
-      lastButtonUpdate = now;
-      updateButton(loaded);
+      if (now - lastPanelUpdate < 300) return;
+      lastPanelUpdate = now;
+      updatePanel(loaded);
     };
+    const rows = element('uploadRows');
+    if (rows) rows.textContent = '';
+    showUploadPanel(true);
+    setUploadBusy(true);
     try {
-      if (supportsProgress) {
-        const rows = element('uploadRows');
-        if (rows) rows.textContent = '';
-        showUploadPanel(true);
-      }
       for (let index = 0; index < items.length; index += 1) {
         if (control.cancelled) { succeeded = false; break; }
         const file = items[index];
-        updateButton(0);
-        if (supportsProgress) {
-          setUploadPanelText((items.length > 1 ? '正在上传 ' + (index + 1) + '/' + items.length + ' · ' : '正在上传 · ') + formatSize(totalBytes));
-        }
+        control.uploadId = null;
+        updatePanel(0);
         const row = supportsProgress ? createUploadRow(file) : null;
         try {
           if (supportsProgress) {
-            await uploadFileResumable(file, row, { isPermanent, control, onProgress: updateButtonThrottled });
+            await uploadFileResumable(file, row, { isPermanent, control, onProgress: updatePanelThrottled });
             row?.finish?.();
-          } else if (!(await uploadFilesFallback([file], isPermanent, button))) {
+          } else if (!(await uploadFilesFallback([file], isPermanent))) {
             succeeded = false;
             break;
           }
           finishedBytes += Number(file.size) || 0;
           completed += 1;
-          updateButton(0);
           if (state.token) await app.loadClips();
         } catch (error) {
           succeeded = false;
           if (error.cancelled) {
             row?.cancel?.();
-            showError('uploadError', '已取消上传');
+            discardStagedUpload(control.uploadId);
             break;
           }
           row?.fail?.(error.message || '上传失败');
-          if (error.status !== 401) showError('uploadError', (file.name || '文件') + '：' + (error.message || '上传失败'));
+          if (error.status !== 401) showError('uploadError', uploadDisplayName(file.name) + '：' + (error.message || '上传失败'));
           break;
         }
       }
-      flashButton(button, succeeded && !control.cancelled);
+      if (control.cancelled) setUploadPanelText('已取消上传');
+      else if (succeeded) setUploadPanelText(items.length > 1 ? `已上传 ${items.length} 个文件` : '上传完成');
+      else setUploadPanelText(`上传未完成（${completed}/${items.length}）`);
     } finally {
       state.uploadControl = null;
-      button.disabled = false;
-      element('fileInput').value = '';
-      window.setTimeout(() => { button.textContent = '上传文件'; }, 1300);
+      setUploadBusy(false);
+      const input = element('fileInput');
+      if (input) input.value = '';
       if (succeeded && !control.cancelled) {
-        window.setTimeout(() => showUploadPanel(false), 4000);
+        window.setTimeout(() => { if (!state.uploadControl) showUploadPanel(false); }, 4000);
       }
     }
     return succeeded && !control.cancelled;
@@ -884,41 +1057,77 @@ export function createClipboardApp({
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = button.dataset.name;
+    anchor.hidden = true;
+    document.body.append(anchor);
     anchor.click();
-    window.URL.revokeObjectURL(url);
+    anchor.remove();
+    // Revoking in the same tick cancels the download in Firefox and Safari.
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 60 * 1000);
   }
 
   async function handleAction(button) {
     const action = button.dataset.action;
+    const labels = {
+      copy: ['已复制', '复制失败'],
+      'copy-image': ['已复制', '复制失败'],
+      download: ['已开始', '下载失败'],
+      permanent: ['已转为长期', '失败'],
+      delete: ['已删除', '删除失败'],
+      'revoke-session': ['已移除', '移除失败']
+    }[action];
     try {
       if (action === 'copy') await window.navigator.clipboard.writeText(state.textById.get(button.dataset.id) ?? '');
       else if (action === 'copy-image') await copyImage(button);
       else if (action === 'download') await downloadFile(button);
       else if (action === 'delete') {
-        if (!confirmImpl('确定删除吗?')) return;
+        if (!confirmImpl('删除这一项？此操作无法撤销。')) return;
         await request(`/api/clip/${encodeURIComponent(button.dataset.id)}`, { method: 'DELETE' });
         await app.loadClips();
       } else if (action === 'permanent') {
         await request(`/api/clip/${encodeURIComponent(button.dataset.id)}/permanent`, { method: 'POST' });
         await app.loadClips();
+      } else if (action === 'revoke-session') {
+        if (!confirmImpl('移除这台设备的登录？')) return;
+        await request(`/api/session/${encodeURIComponent(button.dataset.id)}`, { method: 'DELETE' });
+        await app.loadDevices();
       }
-      flashButton(button, true);
+      if (button.isConnected) flashButton(button, true, labels);
     } catch (error) {
       if (error.status !== 401) showError('uploadError', error.message || '操作失败');
-      flashButton(button, false);
+      if (button.isConnected) flashButton(button, false, labels);
     }
   }
 
   function selectTab(tabName) {
+    if (tabName === 'devices' && !isTrusted()) tabName = 'temp';
+    state.activeTab = tabName;
     document.querySelectorAll('.tab-btn').forEach(button => {
       const active = button.dataset.tab === tabName;
       button.classList.toggle('active', active);
       button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
     });
-    element('tempTab').classList.toggle('active', tabName === 'temp');
-    element('permanentTab').classList.toggle('active', tabName === 'permanent');
+    const copy = TAB_COPY[tabName];
+    const title = element('listTitle');
+    if (title) title.textContent = copy.title;
+    const hint = element('listHint');
+    if (hint) hint.textContent = copy.hint;
     element('tempList').hidden = tabName !== 'temp';
     element('permanentList').hidden = tabName !== 'permanent';
+    const devices = element('devicesList');
+    if (devices) devices.hidden = tabName !== 'devices';
+    // New items follow the list the user is looking at.
+    if (tabName !== 'devices') {
+      const target = document.querySelector(`input[name="saveTarget"][value="${tabName}"]`);
+      if (target) target.checked = true;
+    }
+    if (tabName === 'devices' && state.token) app.loadDevices();
+  }
+  app.selectTab = selectTab;
+
+  function openFilePicker() {
+    if (state.uploadControl) return;
+    element('fileInput')?.click();
   }
 
   function onClick(event) {
@@ -928,26 +1137,51 @@ export function createClipboardApp({
       return;
     }
     if (event.target.closest('#textSaveBtn')) app.addText();
-    else if (event.target.closest('#uploadBtn')) app.uploadFiles(element('fileInput').files);
     else if (event.target.closest('#uploadCancelBtn')) app.cancelUpload();
+    else if (event.target.closest('#uploadPanelClose')) showUploadPanel(false);
     else if (event.target.closest('#logoutBtn')) app.logout();
     else if (event.target.closest('.tab-btn')) selectTab(event.target.closest('.tab-btn').dataset.tab);
-    else if (event.target.closest('#dropZone') && event.target !== element('fileInput')) element('fileInput').click();
+    else if (event.target.closest('#dropZone') && event.target !== element('fileInput')) openFilePicker();
+  }
+
+  function onKeyDown(event) {
+    const target = event.target;
+    if (target?.id === 'textInput' && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      app.addText();
+    } else if (target?.id === 'dropZone' && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      openFilePicker();
+    } else if (target?.classList?.contains('tab-btn') && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+      const tabs = [...document.querySelectorAll('.tab-btn')].filter(tab => !tab.hidden);
+      const index = tabs.indexOf(target);
+      const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+      if (next) {
+        event.preventDefault();
+        selectTab(next.dataset.tab);
+        next.focus();
+      }
+    }
+  }
+
+  function draggingFiles(event) {
+    return Boolean(state.token) && Array.from(event.dataTransfer?.types || []).includes('Files');
   }
 
   function onDragOver(event) {
+    if (!draggingFiles(event)) return;
     event.preventDefault();
     document.body.classList.add('drag-over');
   }
 
   function onDragLeave(event) {
-    event.preventDefault();
     if (!event.relatedTarget) document.body.classList.remove('drag-over');
   }
 
   function onDrop(event) {
-    event.preventDefault();
     document.body.classList.remove('drag-over');
+    if (!draggingFiles(event)) return;
+    event.preventDefault();
     if (event.dataTransfer?.files?.length) app.uploadFiles(event.dataTransfer.files);
   }
 
@@ -959,10 +1193,12 @@ export function createClipboardApp({
     if (state.handlersInstalled) return;
     state.handlersInstalled = true;
     document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKeyDown);
     document.addEventListener('dragover', onDragOver);
     document.addEventListener('dragleave', onDragLeave);
     document.addEventListener('drop', onDrop);
     document.addEventListener('paste', app.handlePaste);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     element('fileInput')?.addEventListener('change', onFileChange);
     element('loginForm')?.addEventListener('submit', event => {
       event.preventDefault();
@@ -974,13 +1210,15 @@ export function createClipboardApp({
     element('loginForm').classList.remove('active');
     element('appView').classList.add('active');
     app.setupInputHandlers();
+    applySessionUi();
+    selectTab(state.activeTab);
+    setSyncStatus('idle', '正在同步…');
     app.loadClips();
-    if (state.refreshTimer) window.clearInterval(state.refreshTimer);
-    state.refreshTimer = window.setInterval(app.loadClips, 5000);
+    startPolling();
   };
 
   app.logout = async () => {
-    if (!confirmImpl('确定退出吗?')) return;
+    if (!confirmImpl('退出登录？')) return;
     try { await request('/api/logout', { method: 'POST' }); } catch {}
     app.handleAuthFailure('');
     element('loginUsername').value = '';

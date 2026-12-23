@@ -3,172 +3,115 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#f5f5f7">
+  <meta name="theme-color" content="#f7f4ed">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <title>Clip · 剪贴板同步</title>
   <link rel="stylesheet" href="/styles.css">
+  <title>Clip · 剪贴板同步</title>
 </head>
 <body>
-  <div class="page-shell">
-    <form id="loginForm" class="login-form active">
-      <div class="login-layout">
-        <section class="login-intro" aria-labelledby="loginIntroTitle">
-          <div class="eyebrow">Private clipboard · 私密同步</div>
-          <h1 id="loginIntroTitle">把重要的内容，<span>带在身边。</span></h1>
-          <p class="intro-copy">在设备之间轻松传递文字与文件。简洁、快速，只为你保存的每一条内容服务。</p>
-          <ul class="intro-points" aria-label="服务特点">
-            <li>跨设备同步</li>
-            <li>临时或长期保存</li>
-            <li>安全传输</li>
-          </ul>
-          <div class="login-visual" aria-hidden="true">
-            <div class="orbit"></div>
-            <div class="visual-note">your things, within reach</div>
-          </div>
-        </section>
-
-        <div class="panel auth-card">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="5" y="4.5" width="14" height="16" rx="3"></rect>
-              <path d="M9 4.5V3.8A1.8 1.8 0 0 1 10.8 2h2.4A1.8 1.8 0 0 1 15 3.8v.7M9 10h6M9 14h6M9 18h3"></path>
-            </svg>
-          </div>
-          <h2 class="auth-title">欢迎回来</h2>
-          <p class="auth-subtitle">登录你的同步空间</p>
-          <div id="loginError" class="error" role="alert" aria-live="polite"></div>
-
-          <div class="form-group">
-            <label for="loginUsername">用户名</label>
-            <input type="text" id="loginUsername" placeholder="输入用户名" autocomplete="username">
-          </div>
-          <div class="form-group">
-            <label for="loginPassword">密码</label>
-            <input type="password" id="loginPassword" placeholder="输入密码" autocomplete="current-password">
-          </div>
-
-          <div class="radio-group" aria-label="登录方式">
-            <label class="radio-option">
-              <input type="radio" name="loginMode" value="temp" checked>
-              <div class="radio-label">
-                <div class="radio-label-title">临时登录</div>
-                <div class="radio-label-desc">适合在别人的设备上使用，关闭浏览器后清除，有效 2 小时</div>
-              </div>
-            </label>
-            <label class="radio-option">
-              <input type="radio" name="loginMode" value="permanent">
-              <div class="radio-label">
-                <div class="radio-label-title">长期登录</div>
-                <div class="radio-label-desc">适合你的常用设备，保持 30 天有效期</div>
-              </div>
-            </label>
-          </div>
-
-          <div class="form-group form-submit">
-            <button id="loginBtn" class="btn btn-primary" type="submit">进入同步空间</button>
-          </div>
-        </div>
+  <form id="loginForm" class="login-form active" novalidate>
+    <div class="login-panel">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16" rx="2"></rect><path d="M9 4.5V3.8A1.8 1.8 0 0 1 10.8 2h2.4A1.8 1.8 0 0 1 15 3.8v.7M9 10h6M9 14h6M9 18h3"></path></svg>
+        <span class="brand-name">Clip</span>
+        <span class="brand-sub">剪贴板同步</span>
       </div>
-    </form>
+      <h1 class="login-title">登录</h1>
+      <div id="loginError" class="error" role="alert" aria-live="polite"></div>
 
-    <main id="appView" class="app-view" aria-label="剪贴板同步空间">
-      <header class="app-header">
-        <div class="brand">
-          <div class="brand-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="5" y="4.5" width="14" height="16" rx="3"></rect>
-              <path d="M9 4.5V3.8A1.8 1.8 0 0 1 10.8 2h2.4A1.8 1.8 0 0 1 15 3.8v.7M9 10h6M9 14h6M9 18h3"></path>
-            </svg>
+      <label class="field-label" for="loginUsername">用户名</label>
+      <input class="field" type="text" id="loginUsername" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+
+      <label class="field-label" for="loginPassword">密码</label>
+      <input class="field" type="password" id="loginPassword" autocomplete="current-password" required>
+
+      <fieldset class="mode-group">
+        <legend class="field-label">登录方式</legend>
+        <label class="mode-option">
+          <input type="radio" name="loginMode" value="temp" checked>
+          <span class="mode-text"><strong>临时登录</strong><span>他人设备上使用。关闭标签页即退出，2 小时后失效。</span></span>
+        </label>
+        <label class="mode-option">
+          <input type="radio" name="loginMode" value="permanent">
+          <span class="mode-text"><strong>信任此设备</strong><span>自己的设备。保持 30 天，可管理长期项目和登录设备。</span></span>
+        </label>
+      </fieldset>
+
+      <button id="loginBtn" class="btn btn-primary btn-block" type="submit">登录</button>
+    </div>
+  </form>
+
+  <div id="appView" class="app-view">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16" rx="2"></rect><path d="M9 4.5V3.8A1.8 1.8 0 0 1 10.8 2h2.4A1.8 1.8 0 0 1 15 3.8v.7M9 10h6M9 14h6M9 18h3"></path></svg>
+        <span class="brand-name">Clip</span>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="列表">
+        <button class="tab-btn active" id="tabTemp" data-tab="temp" type="button" role="tab" aria-selected="true" aria-controls="listPanel">临时 <span class="tab-count" id="tempCount"></span></button>
+        <button class="tab-btn" id="tabPermanent" data-tab="permanent" type="button" role="tab" aria-selected="false" aria-controls="listPanel" tabindex="-1">长期 <span class="tab-count" id="permanentCount"></span></button>
+        <button class="tab-btn" id="tabDevices" data-tab="devices" type="button" role="tab" aria-selected="false" aria-controls="listPanel" tabindex="-1" hidden>设备</button>
+      </nav>
+      <div class="topbar-end">
+        <span id="syncStatus" class="sync-status" data-state="idle" role="status">正在同步…</span>
+        <span id="sessionBadge" class="session-badge"></span>
+        <button class="btn btn-quiet" id="logoutBtn" type="button">退出登录</button>
+      </div>
+    </header>
+
+    <div id="uploadError" class="notice" role="alert" aria-live="polite"></div>
+
+    <main class="workspace">
+      <section class="composer" aria-label="新增内容">
+        <fieldset class="save-target" id="saveTarget" hidden>
+          <legend class="visually-hidden">新内容保存到</legend>
+          <span class="save-target-label" aria-hidden="true">保存到</span>
+          <span class="segmented">
+            <label><input type="radio" name="saveTarget" value="temp" checked><span>临时</span></label>
+            <label><input type="radio" name="saveTarget" value="permanent"><span>长期</span></label>
+          </span>
+        </fieldset>
+        <div class="block">
+          <div class="block-head">
+            <label class="block-title" for="textInput">文本</label>
+            <span class="block-hint">也可在页面空白处直接粘贴</span>
           </div>
-          <div>
-            <h1>Clip</h1>
-            <p>你的跨设备剪贴板</p>
+          <textarea id="textInput" class="field" rows="7" placeholder="输入或粘贴文字"></textarea>
+          <div class="composer-row">
+            <span class="kbd-hint" aria-hidden="true">Ctrl / ⌘ + Enter</span>
+            <button class="btn btn-primary" id="textSaveBtn" type="button" aria-keyshortcuts="Control+Enter Meta+Enter">保存文本</button>
           </div>
         </div>
-        <div class="hero-actions">
-          <span class="sync-status">同步服务正常</span>
-          <button class="btn btn-ghost" id="logoutBtn" type="button">退出登录</button>
-        </div>
-      </header>
 
-      <section class="panel content-area">
-        <div class="content-heading">
-          <div>
-            <div class="section-kicker">Workspace</div>
-            <h2>今天想保存什么？</h2>
+        <div class="block">
+          <div class="block-head">
+            <span class="block-title">文件</span>
+            <span class="block-hint">断线后可从中断处继续</span>
           </div>
-          <p>粘贴文字，或把文件拖进来即可同步</p>
-        </div>
-
-        <div class="tabs" role="tablist" aria-label="保存类型">
-          <button class="tab-btn active" data-tab="temp" type="button" role="tab" aria-selected="true">临时项目</button>
-          <button class="tab-btn" data-tab="permanent" type="button" role="tab" aria-selected="false">长期项目</button>
-        </div>
-
-        <div class="workspace">
-          <section class="section composer" aria-labelledby="composerTitle">
-            <div id="tempTab" class="tab-content active">
-              <div class="section-heading">
-                <div>
-                  <h3 id="composerTitle">写下一段内容</h3>
-                  <p>保存后会立即出现在右侧列表</p>
-                </div>
-            <div class="section-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V21h1.5L18.8 7.7a2.1 2.1 0 0 0-3-3L4 17.9v1.6Z"></path><path d="m14.5 6 3.5 3.5"></path></svg>
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="visually-hidden" for="textInput">要同步的文本</label>
-                <textarea id="textInput" placeholder="在这里输入或粘贴文字…"></textarea>
-              </div>
-              <div class="composer-actions">
-                <button class="btn btn-primary" id="textSaveBtn" type="button">保存文本</button>
-              </div>
-
-              <h3 class="upload-heading">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"></path><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"></path></svg>
-                添加文件
-              </h3>
-              <div class="form-group drop-zone" id="dropZone" role="button" tabindex="0" aria-label="拖拽文件到此或点击选择">
-                <input type="file" id="fileInput" multiple class="visually-hidden">
-                <div class="drop-zone-copy"><strong>拖拽到这里</strong><span>或点击选择文件 · 支持多选</span></div>
-              </div>
-              <div class="form-group upload-controls">
-                <button class="btn btn-ghost" id="uploadBtn" type="button">上传文件</button>
-                <div id="uploadError" class="error" role="alert" aria-live="polite"></div>
-              </div>
-              <div id="uploadPanel" class="upload-panel" hidden>
-                <div class="upload-panel-head">
-                  <span id="uploadPanelText" class="upload-panel-text">正在上传…</span>
-                  <button class="upload-cancel" id="uploadCancelBtn" type="button">取消上传</button>
-                </div>
-                <div class="upload-rows" id="uploadRows"></div>
-              </div>
+          <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-describedby="dropZoneHint">
+            <input type="file" id="fileInput" multiple class="visually-hidden" tabindex="-1" aria-hidden="true">
+            <span class="drop-zone-title">选择文件</span>
+            <span class="drop-zone-hint" id="dropZoneHint">或把文件拖到页面任意处，支持多选</span>
+          </div>
+          <div id="uploadPanel" class="upload-panel" hidden>
+            <div class="upload-panel-head">
+              <span id="uploadPanelText" class="upload-panel-text">正在上传…</span>
+              <button class="link-btn" id="uploadCancelBtn" type="button">取消</button>
+              <button class="link-btn" id="uploadPanelClose" type="button" hidden>关闭</button>
             </div>
-
-            <div id="permanentTab" class="tab-content">
-              <div class="section-heading">
-                <div>
-                  <h3>长期项目</h3>
-                  <p>长期项目需要从临时列表中保存</p>
-                </div>
-                <div class="section-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"></path></svg>
-                </div>
-              </div>
-              <div class="empty">在临时项目旁点击「长期保存」，内容会一直保留在这里。</div>
-            </div>
-          </section>
-
-          <section class="section saved-section" aria-labelledby="savedTitle">
-            <div class="list-heading">
-              <h3 id="savedTitle">已保存项目</h3>
-              <span class="list-count">自动刷新</span>
-            </div>
-            <div id="tempList" class="list"></div>
-            <div id="permanentList" class="list" hidden></div>
-          </section>
+            <div class="upload-rows" id="uploadRows"></div>
+          </div>
         </div>
+      </section>
+
+      <section class="list-section" id="listPanel" role="tabpanel" aria-labelledby="listTitle">
+        <div class="list-head">
+          <h2 class="list-title" id="listTitle">临时项目</h2>
+          <span class="list-hint" id="listHint">保存 7 天后自动清理</span>
+        </div>
+        <div id="tempList" class="list"></div>
+        <div id="permanentList" class="list" hidden></div>
+        <div id="devicesList" class="list" hidden></div>
       </section>
     </main>
   </div>
