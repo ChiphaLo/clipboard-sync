@@ -109,6 +109,16 @@ async function initUpload(base, headers, body) {
   return call(base, '/api/upload/init', { method: 'POST', headers, body: JSON.stringify(body) });
 }
 
+test('rejects malformed login bodies with 400 instead of 500', async t => {
+  const base = await startServer(t);
+  const response = await call(base, '/api/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'user', password: { $ne: null } })
+  });
+  assert.equal(response.status, 400);
+});
+
 test('refuses a second writer on the same upload session', async t => {
   const base = await startServer(t);
   const headers = await login(base, 'trusted');
@@ -163,4 +173,27 @@ test('counts unfinished uploads against the storage quota and evicts idle ones',
   assert.equal(evicted.status, 404);
   const tooLarge = await initUpload(base, headers, { name: 'c.txt', size: 1001, mime: 'text/plain' });
   assert.equal(tooLarge.status, 413);
+});
+
+test('sanitizes multipart file names', async t => {
+  const base = await startServer(t);
+  const headers = await login(base, 'trusted');
+  const form = new FormData();
+  form.append('file', new Blob(['hello']), '..hidden.txt');
+  const response = await call(base, '/api/file', { method: 'POST', headers: { authorization: headers.authorization }, body: form });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.originalName, 'hidden.txt');
+});
+
+test('answers a malformed multipart body with 400', async t => {
+  const base = await startServer(t);
+  const headers = await login(base, 'trusted');
+  const boundary = 'x-boundary';
+  const body = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a\u0001.txt"\r\n\r\nhello\r\n--${boundary}--\r\n`;
+  const response = await call(base, '/api/file', {
+    method: 'POST',
+    headers: { authorization: headers.authorization, 'content-type': `multipart/form-data; boundary=${boundary}` },
+    body
+  });
+  assert.equal(response.status, 400);
 });

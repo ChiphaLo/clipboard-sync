@@ -17,6 +17,7 @@ import { createChunkedUploadManager, sanitizeUploadName } from './lib/chunked-up
 const JSON_LIMIT = '64kb';
 const UPLOAD_CHUNK_SIZE = 4 * 1024 * 1024;
 const MAX_UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024;
+const DUMMY_PASSWORD_HASH = bcryptjs.hashSync('clipboard-sync-dummy-password', 12);
 
 function formatBytes(bytes) {
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -154,6 +155,18 @@ export function createApp({
     limits: { fileSize: effectiveLimits.maxFileBytes, files: 1, fields: 4, parts: 5 }
   });
 
+  // Parse errors from busboy (malformed multipart bodies) are client errors;
+  // only filesystem failures (which carry an errno code) should surface as 500.
+  function singleFileUpload(req, res, next) {
+    upload.single('file')(req, res, error => {
+      if (error && !(error instanceof multer.MulterError) && !error.status && !error.code) {
+        error.status = 400;
+        error.message = '上传请求格式无效';
+      }
+      next(error);
+    });
+  }
+
   function verifyToken(req, res, next) {
     const authorization = req.headers.authorization;
     if (!authorization?.startsWith('Bearer ')) return res.status(401).json({ error: '未授权' });
@@ -193,12 +206,18 @@ export function createApp({
     next();
   }
 
-  app.post('/api/login', loginLimiter, (req, res, next) => {
+  app.post('/api/login', loginLimiter, async (req, res, next) => {
     try {
       const { username, password, mode = 'temp', deviceName = 'Unknown Device' } = req.body || {};
-      if (!username || !password) return res.status(400).json({ error: '用户名或密码缺失' });
+      if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
+        return res.status(400).json({ error: '用户名或密码缺失' });
+      }
       const user = store.getData().users.find(candidate => candidate.username === username);
-      if (!user || !bcryptjs.compareSync(password, user.password)) {
+      // Hash against a dummy value for unknown users too, so response time does
+      // not reveal which usernames exist. The async variant keeps the event loop
+      // free during the ~250 ms cost-12 comparison.
+      const matches = await bcryptjs.compare(password, user?.password ?? DUMMY_PASSWORD_HASH);
+      if (!user || !matches) {
         return res.status(401).json({ error: '用户名或密码错误' });
       }
       const safeMode = normalizeLoginMode(mode);
@@ -261,7 +280,7 @@ export function createApp({
     } catch (error) { next(error); }
   });
 
-  app.post('/api/file', verifyToken, uploadLimiter, upload.single('file'), requireTrustedPermanentCreate, (req, res, next) => {
+  app.post('/api/file', verifyToken, uploadLimiter, singleFileUpload, requireTrustedPermanentCreate, (req, res, next) => {
     if (!req.file) return res.status(400).json({ error: '文件缺失' });
     try {
       const inspection = inspectUpload(req.file.path, req.file.mimetype);
@@ -280,7 +299,7 @@ export function createApp({
       }
       const item = {
         id: randomUUID(),
-        originalName: decodeFileName(req.file.originalname),
+        originalName: sanitizeUploadName(decodeFileName(req.file.originalname)),
         filename: req.file.filename,
         size: req.file.size,
         timestamp: new Date().toISOString(),
